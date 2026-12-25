@@ -21,53 +21,60 @@ import {
   BottomSheet,
   Icon,
 } from '@/components/ui';
-import { PhotoUploader } from '@/components/products/PhotoUploader';
 import { SizeStockTable } from '@/components/products/SizeStockTable';
+import { PhotoUploader } from '@/components/products/PhotoUploader';
 import { ClassChipGrid } from '@/components/schools/ClassChipGrid';
 import { useAppStore } from '@/store/useAppStore';
 import { PRODUCT_CATEGORIES, GENDERS } from '@/constants';
+import { ALL_CLASSES } from '@/utils/classes';
 
 function validateProductData({ name, sellingPrice, mrp, description, sizes }) {
   const trimmedName = name.trim();
-  if (!trimmedName) {
-    return 'Please enter an item name.';
+  if (trimmedName.length < 2) {
+    return 'Item name must be at least 2 characters.';
   }
-  if (trimmedName.length > 100) {
-    return 'Item name must not exceed 100 characters.';
+  if (trimmedName.length > 150) {
+    return 'Item name must not exceed 150 characters.';
   }
 
   const numPrice = Number(sellingPrice);
-  if (!sellingPrice.trim() || Number.isNaN(numPrice) || numPrice <= 0 || numPrice > 100000) {
-    return 'Please enter a valid selling price between ₹1 and ₹1,00,000.';
+  if (!String(sellingPrice).trim() || Number.isNaN(numPrice) || numPrice <= 0 || numPrice > 1000000) {
+    return 'Enter a valid selling price greater than ₹0.';
   }
 
-  const numMrp = mrp.trim() ? Number(mrp) : numPrice;
-  if (Number.isNaN(numMrp) || numMrp <= 0 || numMrp > 100000) {
-    return 'Please enter a valid MRP between ₹1 and ₹1,00,000.';
+  const numMrp = String(mrp).trim() ? Number(mrp) : numPrice;
+  if (Number.isNaN(numMrp) || numMrp <= 0 || numMrp > 1000000) {
+    return 'Enter a valid MRP greater than ₹0.';
   }
 
   if (numPrice > numMrp) {
-    return `Selling price (₹${numPrice}) cannot be greater than MRP (₹${numMrp}).`;
+    return `Selling price (₹${numPrice}) cannot exceed MRP (₹${numMrp}).`;
   }
 
-  if (description.trim().length > 1000) {
-    return 'Description must not exceed 1000 characters.';
+  if (description.trim().length > 2000) {
+    return 'Description must not exceed 2000 characters.';
   }
 
-  const seenSizes = new Set();
+  if (!sizes || sizes.length === 0) {
+    return 'Add at least one size variant.';
+  }
+
+  const seenKeys = new Set();
   for (const s of sizes) {
-    const sKey = String(s.size || '').trim().toLowerCase();
-    if (!sKey) {
-      return 'All sizes in the inventory table must have a size label.';
+    const sizeLabel = String(s.size || '').trim();
+    const colorLabel = String(s.color || 'Default').trim();
+    if (!sizeLabel) {
+      return 'Every row in the size table needs a size label (e.g. "28" or "M").';
     }
-    if (seenSizes.has(sKey)) {
-      return `Duplicate size "${s.size}" found. Each size must be unique.`;
+    const key = `${sizeLabel.toLowerCase()}::${colorLabel.toLowerCase()}`;
+    if (seenKeys.has(key)) {
+      return `Duplicate variant found for size "${sizeLabel}" (${colorLabel}).`;
     }
-    seenSizes.add(sKey);
+    seenKeys.add(key);
 
-    const sStock = Number(s.stock);
-    if (Number.isNaN(sStock) || sStock < 0 || !Number.isInteger(sStock) || sStock > 50000) {
-      return `Stock for size "${s.size}" must be a whole number between 0 and 50,000.`;
+    const stockNum = Number(s.stock);
+    if (Number.isNaN(stockNum) || stockNum < 0 || !Number.isInteger(stockNum)) {
+      return `Stock for size "${sizeLabel}" must be a whole number >= 0.`;
     }
   }
 
@@ -77,71 +84,68 @@ function validateProductData({ name, sellingPrice, mrp, description, sizes }) {
 export default function AddProductScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
-  const editId = params.editId ? Number(params.editId) : null;
+  const editId = params.editId ? String(params.editId) : null;
 
   const schools = useAppStore((s) => s.schools);
   const products = useAppStore((s) => s.products);
   const addProduct = useAppStore((s) => s.addProduct);
   const updateProduct = useAppStore((s) => s.updateProduct);
+  const deleteProduct = useAppStore((s) => s.deleteProduct);
 
-  // Existing product if editing
-  const existingProduct = editId ? products.find((p) => p.id === editId) : null;
+  const existingProduct = useMemo(
+    () => (editId ? products.find((p) => String(p.id) === editId) : null),
+    [editId, products]
+  );
 
-  // Form states
   const [photos, setPhotos] = useState(
-    existingProduct?.photos || [
-      'https://images.unsplash.com/photo-1596755094514-f87e34085b2c?w=400&auto=format&fit=crop',
-      'https://images.unsplash.com/photo-1576995853123-5a10305d93c0?w=400&auto=format&fit=crop',
-    ]
+    existingProduct?.photos ? [...existingProduct.photos] : []
   );
   const [schoolId, setSchoolId] = useState(
-    existingProduct?.schoolId || schools[0]?.id || 'greenfield-public-school'
+    existingProduct ? existingProduct.schoolId || '' : ''
   );
   const [selectedClasses, setSelectedClasses] = useState(
-    existingProduct?.classes || ['Class 3', 'Class 4', 'Class 5']
+    existingProduct?.classes ? [...existingProduct.classes] : ['Class 1', 'Class 2', 'Class 3']
   );
-  const [name, setName] = useState(existingProduct?.name || 'White Half Sleeve Shirt');
-  const [category, setCategory] = useState(existingProduct?.category || 'Shirts and tops');
-  const [gender, setGender] = useState(existingProduct?.gender || 'Boys');
-  const [description, setDescription] = useState(
-    existingProduct?.description ||
-      'Formal poly-cotton uniform shirt with embroidered school crest on pocket. Breathable, easy-iron fabric.'
-  );
+  const [name, setName] = useState(existingProduct?.name || '');
+  const [category, setCategory] = useState(existingProduct?.category || 'shirts');
+  const [gender, setGender] = useState(existingProduct?.gender || 'Unisex');
+  const [description, setDescription] = useState(existingProduct?.description || '');
   const [sellingPrice, setSellingPrice] = useState(
-    String(existingProduct?.sellingPrice || existingProduct?.price || '449')
+    existingProduct ? String(existingProduct.sellingPrice ?? existingProduct.price ?? '') : ''
   );
-  const [mrp, setMrp] = useState(String(existingProduct?.mrp || '520'));
+  const [mrp, setMrp] = useState(
+    existingProduct ? String(existingProduct.mrp ?? '') : ''
+  );
   const [sizes, setSizes] = useState(
-    existingProduct?.sizes || [
-      { size: '22', stock: '34' },
-      { size: '24', stock: '18' },
-      { size: '26', stock: '3' },
-      { size: '28', stock: '0' },
-    ]
+    existingProduct?.sizes?.length > 0
+      ? existingProduct.sizes.map((s) => ({
+          variantId: s.variantId || null,
+          size: String(s.size ?? ''),
+          color: s.color || 'Default',
+          stock: String(s.stock ?? 0),
+        }))
+      : [{ variantId: null, size: '28', color: 'Default', stock: '10' }]
   );
   const [includeInSet, setIncludeInSet] = useState(
-    existingProduct?.isSetItem !== undefined ? existingProduct.isSetItem : true
+    existingProduct ? Boolean(existingProduct.isSetItem) : false
   );
-  const [setItems, setSetItems] = useState([
-    { id: '1', name: 'White Half Sleeve Shirt', price: '449' },
-    { id: '2', name: 'Navy Trousers', price: '590' },
-    { id: '3', name: 'School Belt', price: '120' },
-  ]);
+  const [isDraft, setIsDraft] = useState(
+    existingProduct ? Boolean(existingProduct.draft) : false
+  );
 
-  // Modal states
   const [schoolSheetVisible, setSchoolSheetVisible] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
-  // Selected school data
   const selectedSchool = useMemo(
-    () => schools.find((s) => s.id === schoolId) || schools[0],
+    () => (schoolId ? schools.find((s) => String(s.id) === String(schoolId)) : null),
     [schools, schoolId]
   );
 
-  // Available classes for selected school
-  const availableClasses = selectedSchool?.classes || [];
+  const availableClasses =
+    selectedSchool?.classes?.length > 0 ? selectedSchool.classes : ALL_CLASSES;
 
-  const handlePublish = async () => {
+  const handleSave = async (draftOverride = null) => {
     const validationError = validateProductData({
       name,
       sellingPrice,
@@ -154,54 +158,64 @@ export default function AddProductScreen() {
       return;
     }
 
-    const trimmedName = name.trim();
     const numPrice = Number(sellingPrice);
-    const numMrp = mrp.trim() ? Number(mrp) : numPrice;
+    const numMrp = String(mrp).trim() ? Number(mrp) : numPrice;
+
+    const payload = {
+      name: name.trim(),
+      schoolId: schoolId || null,
+      category,
+      gender,
+      description: description.trim(),
+      sellingPrice: numPrice,
+      price: numPrice,
+      mrp: numMrp,
+      classes: selectedClasses,
+      photos,
+      sizes,
+      isSetItem: includeInSet,
+      draft: draftOverride !== null ? draftOverride : isDraft,
+    };
 
     setIsSubmitting(true);
     try {
-      const productPayload = {
-        name: trimmedName,
-        schoolId,
-        schoolName: selectedSchool?.name || '',
-        category,
-        gender,
-        description: description.trim(),
-        sellingPrice: numPrice,
-        price: numPrice,
-        mrp: numMrp,
-        classes: selectedClasses,
-        classesSummary: selectedClasses.length > 0
-          ? `${selectedClasses[0]} - ${selectedClasses[selectedClasses.length - 1]}`
-          : '',
-        photos,
-        image: photos[0] || null,
-        sizes,
-        isSetItem: includeInSet,
-        totalStock: sizes.reduce((sum, s) => sum + (Number(s.stock) || 0), 0),
-      };
-
       if (existingProduct) {
-        await updateProduct(existingProduct.id, productPayload);
-        Alert.alert('Success', 'Product updated successfully!', [
+        await updateProduct(existingProduct.id, payload);
+        Alert.alert('Updated', 'Product updated in demo catalog.', [
           { text: 'OK', onPress: () => router.back() },
         ]);
       } else {
-        await addProduct(productPayload);
-        Alert.alert('Success', 'Product published successfully!', [
+        await addProduct(payload);
+        Alert.alert('Saved', payload.draft ? 'Draft saved in demo catalog.' : 'Product published!', [
           { text: 'OK', onPress: () => router.back() },
         ]);
       }
     } catch (err) {
-      Alert.alert('Error', err.message || 'Failed to save product.');
+      Alert.alert('Save Failed', err?.message || 'Could not save product.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleSaveDraft = () => {
-    Alert.alert('Draft Saved', 'Your product changes have been saved to local draft.', [
-      { text: 'OK' },
+  const handleDelete = () => {
+    if (!existingProduct) return;
+    Alert.alert('Delete Product', `Remove "${existingProduct.name}" from the demo catalog?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          setIsDeleting(true);
+          try {
+            await deleteProduct(existingProduct.id);
+            router.back();
+          } catch (err) {
+            Alert.alert('Delete Failed', err?.message || 'Could not delete product.');
+          } finally {
+            setIsDeleting(false);
+          }
+        },
+      },
     ]);
   };
 
@@ -211,18 +225,15 @@ export default function AddProductScreen() {
       style={styles.screen}
     >
       <AppHeader
-        title={existingProduct ? 'Admin Edit Product' : 'Admin Add Product'}
-        subtitle={existingProduct ? existingProduct.name : 'New uniform item'}
+        title={existingProduct ? 'Edit Product' : 'Add Product'}
+        subtitle={existingProduct ? existingProduct.sku || existingProduct.id.slice(0, 8) : 'Demo catalog item'}
         showBack
         rightActions={
-          <View style={styles.headerRight}>
-            <TouchableOpacity
-              onPress={handleSaveDraft}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Text style={styles.draftText}>Save draft</Text>
+          existingProduct ? (
+            <TouchableOpacity onPress={handleDelete} disabled={isDeleting}>
+              <Icon name="delete" size={20} color={colors.error} />
             </TouchableOpacity>
-          </View>
+          ) : null
         }
       />
 
@@ -231,25 +242,21 @@ export default function AddProductScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Card 1: Product Photos */}
         <Card style={styles.formCard}>
           <PhotoUploader photos={photos} onChangePhotos={setPhotos} />
         </Card>
 
-        {/* Card 2: School & Class Mapping */}
         <Card style={styles.formCard}>
-          <Text style={styles.cardHeader}>School & Class Mapping</Text>
+          <Text style={styles.cardHeader}>School &amp; Class Mapping</Text>
 
-          {/* School Selector Dropdown */}
           <FormField
             label="School"
-            value={selectedSchool?.name || ''}
+            value={selectedSchool ? selectedSchool.name : 'Universal (All Schools)'}
             editable={false}
             onPress={() => setSchoolSheetVisible(true)}
             rightIcon={<Icon name="expand-more" size={20} color={colors.secondary} />}
           />
 
-          {/* Class Chips (Scoped to selected school's classes) */}
           <Text style={styles.subLabel}>Applies to classes</Text>
           <ClassChipGrid
             selectedClasses={selectedClasses}
@@ -259,7 +266,6 @@ export default function AddProductScreen() {
           />
         </Card>
 
-        {/* Card 3: Item Details */}
         <Card style={styles.formCard}>
           <Text style={styles.cardHeader}>Item Details</Text>
 
@@ -267,37 +273,27 @@ export default function AddProductScreen() {
             label="Item name"
             value={name}
             onChangeText={setName}
-            placeholder="e.g. White Half Sleeve Shirt"
+            placeholder="e.g. Full-Sleeve Oxford Cotton Shirt"
             required
           />
 
-          {/* Category Horizontal Chips */}
           <Text style={styles.subLabel}>Category</Text>
           <View style={styles.categoryChipsGrid}>
-            {PRODUCT_CATEGORIES.filter((c) => (typeof c === 'string' ? c.toLowerCase() !== 'all' : c.id !== 'all')).map((cat) => {
-              const catLabel = typeof cat === 'object' ? (cat.label || cat.id) : cat;
-              return (
-                <Chip
-                  key={catLabel}
-                  label={catLabel}
-                  selected={category === catLabel}
-                  onPress={() => setCategory(catLabel)}
-                  size="sm"
-                  variant="dark"
-                />
-              );
-            })}
+            {PRODUCT_CATEGORIES.filter((c) => c.slug !== 'all').map((cat) => (
+              <Chip
+                key={cat.slug}
+                label={cat.label}
+                selected={category === cat.slug}
+                onPress={() => setCategory(cat.slug)}
+                size="sm"
+                variant="dark"
+              />
+            ))}
           </View>
 
-          {/* Gender Segmented Control */}
           <Text style={[styles.subLabel, { marginTop: 14 }]}>For</Text>
-          <SegmentedControl
-            options={GENDERS}
-            value={gender}
-            onChange={setGender}
-          />
+          <SegmentedControl options={GENDERS} value={gender} onChange={setGender} />
 
-          {/* Description */}
           <FormField
             label="Description"
             value={description}
@@ -309,9 +305,8 @@ export default function AddProductScreen() {
           />
         </Card>
 
-        {/* Card 4: Price & Stock */}
         <Card style={styles.formCard}>
-          <Text style={styles.cardHeader}>Price & Stock</Text>
+          <Text style={styles.cardHeader}>Price &amp; Size Variants</Text>
 
           <View style={styles.priceRow}>
             <View style={styles.priceCol}>
@@ -335,105 +330,72 @@ export default function AddProductScreen() {
             </View>
           </View>
 
-          {/* Size & Stock Table */}
+          <Text style={styles.helperText}>
+            Sizes stay as strings (e.g. &quot;28&quot;, &quot;30&quot;, &quot;M&quot;, &quot;XL&quot;).
+          </Text>
           <SizeStockTable sizes={sizes} onChangeSizes={setSizes} />
         </Card>
 
-        {/* Card 5: Complete Uniform Set */}
         <Card style={styles.formCard}>
-          <Text style={styles.cardHeader}>Complete Uniform Set</Text>
-
           <Toggle
             value={includeInSet}
             onValueChange={setIncludeInSet}
-            label="Include in complete set"
-            description="Promote as a mandatory package for admission"
+            label="Mark as IN SET item"
+            description="Highlights this garment as part of a prescribed school set"
           />
-
-          {includeInSet && (
-            <View style={styles.setSection}>
-              <Text style={styles.setSubHeader}>Items in this package:</Text>
-              {setItems.map((item, idx) => (
-                <View key={item.id} style={styles.setItemRow}>
-                  <View style={styles.setItemLeft}>
-                    <View style={styles.setBullet} />
-                    <Text style={styles.setItemName}>{item.name}</Text>
-                    <Text style={styles.setItemPrice}>• ₹{item.price}</Text>
-                  </View>
-                  <TouchableOpacity
-                    onPress={() =>
-                      setSetItems(setItems.filter((i) => i.id !== item.id))
-                    }
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <Icon name="close" size={16} color={colors.muted} />
-                  </TouchableOpacity>
-                </View>
-              ))}
-
-              <TouchableOpacity
-                style={styles.addItemBtn}
-                onPress={() => {
-                  Alert.prompt
-                    ? Alert.prompt('Add Item', 'Enter uniform item name:', (val) => {
-                        if (val) {
-                          setSetItems([
-                            ...setItems,
-                            { id: String(Date.now()), name: val, price: '250' },
-                          ]);
-                        }
-                      })
-                    : setSetItems([
-                        ...setItems,
-                        {
-                          id: String(Date.now()),
-                          name: 'White Socks (Pair)',
-                          price: '90',
-                        },
-                      ]);
-                }}
-              >
-                <Icon name="add" size={16} color={colors.ink} />
-                <Text style={styles.addItemBtnText}>+ ADD ITEM TO SET</Text>
-              </TouchableOpacity>
-            </View>
-          )}
+          <View style={{ height: 12 }} />
+          <Toggle
+            value={isDraft}
+            onValueChange={setIsDraft}
+            label="Keep as draft"
+            description="Hidden from active SKUs until published"
+          />
         </Card>
       </ScrollView>
 
-      {/* Sticky Action Bar */}
       <StickyActionBar
-        leftTitle="PREVIEW"
-        onLeftPress={() =>
-          Alert.alert('Preview', `Previewing ${name} for ${selectedSchool?.name}`)
-        }
+        leftTitle="SAVE DRAFT"
+        onLeftPress={() => handleSave(true)}
         rightTitle={existingProduct ? 'UPDATE ITEM' : 'PUBLISH ITEM'}
-        onRightPress={handlePublish}
+        onRightPress={() => handleSave(false)}
         rightLoading={isSubmitting}
       />
 
-      {/* School Picker Bottom Sheet */}
       <BottomSheet
         visible={schoolSheetVisible}
         onClose={() => setSchoolSheetVisible(false)}
         title="Select School"
       >
         <View style={styles.schoolList}>
+          <TouchableOpacity
+            onPress={() => {
+              setSchoolId('');
+              setSchoolSheetVisible(false);
+            }}
+            style={[styles.schoolOptionRow, !schoolId && styles.schoolOptionRowActive]}
+          >
+            <View>
+              <Text style={[styles.schoolOptionName, !schoolId && styles.schoolOptionNameActive]}>
+                Universal (No specific school)
+              </Text>
+              <Text style={styles.schoolOptionMeta}>Visible for all schools</Text>
+            </View>
+            {!schoolId && <Icon name="check" size={20} color={colors.primary} />}
+          </TouchableOpacity>
+
           {schools.map((school) => {
-            const isSelected = school.id === schoolId;
+            const isSelected = String(school.id) === String(schoolId);
             return (
               <TouchableOpacity
                 key={school.id}
                 onPress={() => {
-                  setSchoolId(school.id);
-                  // Reset selected classes to subset of this school
-                  setSelectedClasses(school.classes.slice(0, 3));
+                  setSchoolId(String(school.id));
+                  if (school.classes?.length > 0) {
+                    setSelectedClasses(school.classes);
+                  }
                   setSchoolSheetVisible(false);
                 }}
-                style={[
-                  styles.schoolOptionRow,
-                  isSelected && styles.schoolOptionRowActive,
-                ]}
+                style={[styles.schoolOptionRow, isSelected && styles.schoolOptionRowActive]}
               >
                 <View>
                   <Text
@@ -445,12 +407,10 @@ export default function AddProductScreen() {
                     {school.name}
                   </Text>
                   <Text style={styles.schoolOptionMeta}>
-                    {school.affiliationBoard} • {school.productCount || 0} products
+                    {school.board} • {school.productCount || 0} products
                   </Text>
                 </View>
-                {isSelected && (
-                  <Icon name="check" size={20} color={colors.primary} />
-                )}
+                {isSelected && <Icon name="check" size={20} color={colors.primary} />}
               </TouchableOpacity>
             );
           })}
@@ -465,22 +425,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  draftText: {
-    fontFamily: fonts.semiBold,
-    fontSize: 12,
-    color: colors.muted,
-  },
   container: {
     flex: 1,
   },
   scrollContent: {
     padding: 16,
-    gap: 16,
+    gap: 14,
+    paddingBottom: 32,
   },
   formCard: {
     marginBottom: 0,
@@ -489,7 +440,14 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
     fontSize: 15,
     color: colors.ink,
-    marginBottom: 14,
+    marginBottom: 6,
+  },
+  helperText: {
+    fontFamily: fonts.regular,
+    fontSize: 11,
+    color: colors.muted,
+    lineHeight: 15,
+    marginBottom: 8,
   },
   subLabel: {
     fontFamily: fonts.semiBold,
@@ -498,12 +456,12 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 8,
+    marginTop: 6,
   },
   categoryChipsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 6,
   },
   priceRow: {
     flexDirection: 'row',
@@ -517,70 +475,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.secondary,
   },
-  setSection: {
-    marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#F3F0EC',
-  },
-  setSubHeader: {
-    fontFamily: fonts.medium,
-    fontSize: 12,
-    color: colors.muted,
-    marginBottom: 8,
-  },
-  setItemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    backgroundColor: '#FAF8F5',
-    borderRadius: radii.sm,
-    marginBottom: 6,
-  },
-  setItemLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  setBullet: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.primary,
-    marginRight: 8,
-  },
-  setItemName: {
-    fontFamily: fonts.medium,
-    fontSize: 13,
-    color: colors.ink,
-  },
-  setItemPrice: {
-    fontFamily: fonts.regular,
-    fontSize: 12,
-    color: colors.muted,
-    marginLeft: 6,
-  },
-  addItemBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#D1CCC6',
-    borderStyle: 'dashed',
-    borderRadius: radii.md,
-    paddingVertical: 10,
-    marginTop: 8,
-    gap: 6,
-  },
-  addItemBtnText: {
-    fontFamily: fonts.bold,
-    fontSize: 11,
-    color: colors.ink,
-    letterSpacing: 0.5,
-  },
   schoolList: {
-    paddingBottom: 10,
+    paddingBottom: 12,
   },
   schoolOptionRow: {
     flexDirection: 'row',
@@ -596,10 +492,9 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
   },
   schoolOptionName: {
-    fontFamily: fonts.bold,
+    fontFamily: fonts.semiBold,
     fontSize: 14,
     color: colors.ink,
-    marginBottom: 2,
   },
   schoolOptionNameActive: {
     color: colors.primary,
@@ -608,5 +503,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     fontSize: 11,
     color: colors.muted,
+    marginTop: 2,
   },
 });

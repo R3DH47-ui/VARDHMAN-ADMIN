@@ -24,9 +24,8 @@ export function LogoUploader({ logoUri, onChangeLogo }) {
       if (!res.canceled && res.assets && res.assets.length > 0) {
         onChangeLogo(res.assets[0].uri);
       }
-    } catch (e) {
-      // Mock fallback
-      onChangeLogo('https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=200&auto=format&fit=crop');
+    } catch (_) {
+      Alert.alert('Image Picker Unavailable', 'Could not open gallery in this environment.');
     }
   };
 

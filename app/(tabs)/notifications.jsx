@@ -1,14 +1,16 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
   ScrollView,
   TouchableOpacity,
+  RefreshControl,
   StyleSheet,
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { colors, fonts } from '@/theme';
 import { TabHeaderCard } from '@/components/layout';
-import { Chip, Icon } from '@/components/ui';
+import { Chip, EmptyState } from '@/components/ui';
 import { NotificationItem } from '@/components/notifications/NotificationItem';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -16,48 +18,63 @@ const FILTERS = [
   { id: 'all', label: 'All' },
   { id: 'orders', label: 'Orders' },
   { id: 'stock', label: 'Stock Alerts' },
-  { id: 'schools', label: 'Schools' },
+  { id: 'exchanges', label: 'Exchanges' },
 ];
 
 export function NotificationsScreen() {
+  const router = useRouter();
   const notifications = useAppStore((s) => s.notifications);
   const markAsRead = useAppStore((s) => s.markNotificationAsRead);
   const markAllAsRead = useAppStore((s) => s.markAllNotificationsAsRead);
+  const loadInitialData = useAppStore((s) => s.loadInitialData);
 
   const [activeFilter, setActiveFilter] = useState('all');
+  const [refreshing, setRefreshing] = useState(false);
 
   const unreadCount = useAppStore((s) => s.getUnreadCount());
 
-  const filtered = useMemo(() => {
-    const list = notifications || [];
-    if (activeFilter === 'all') return list;
-    if (activeFilter === 'orders') {
-      return list.filter((n) => {
-        const t = (n.type || n.category || '').toUpperCase();
-        return t.includes('ORDER') || t.includes('DELIVER') || t.includes('RETURN');
-      });
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await loadInitialData();
+    setRefreshing(false);
+  }, [loadInitialData]);
+
+  const handleOpenNotification = async (item) => {
+    await markAsRead(item.id);
+    if (item.targetRoute) {
+      router.push(item.targetRoute);
     }
-    if (activeFilter === 'stock') {
-      return list.filter((n) => {
-        const t = (n.type || n.category || '').toUpperCase();
-        return t.includes('STOCK');
-      });
-    }
-    if (activeFilter === 'schools') {
-      return list.filter((n) => {
-        const t = (n.type || n.category || '').toUpperCase();
-        return t.includes('SCHOOL') || t.includes('PUBLISH') || t.includes('ITEM');
-      });
-    }
-    return list;
-  }, [notifications, activeFilter]);
+  };
+
+  const matchesFilter = (n, filterId) => {
+    const t = String(n.type || '').toUpperCase();
+    const c = String(n.category || '').toLowerCase();
+    if (filterId === 'all') return true;
+    if (filterId === 'orders') return t.includes('ORDER') || c === 'orders';
+    if (filterId === 'stock') return t.includes('STOCK') || c === 'inventory';
+    if (filterId === 'exchanges') return t.includes('EXCHANGE') || c === 'exchanges';
+    return true;
+  };
+
+  const filtered = useMemo(
+    () => (notifications || []).filter((n) => matchesFilter(n, activeFilter)),
+    [notifications, activeFilter]
+  );
 
   const todayItems = useMemo(
-    () => filtered.filter((n) => (n.group || '').toUpperCase() === 'TODAY'),
+    () => filtered.filter((n) => String(n.group || '').toUpperCase() === 'TODAY'),
+    [filtered]
+  );
+  const yesterdayItems = useMemo(
+    () => filtered.filter((n) => String(n.group || '').toUpperCase() === 'YESTERDAY'),
     [filtered]
   );
   const earlierItems = useMemo(
-    () => filtered.filter((n) => (n.group || '').toUpperCase() === 'EARLIER'),
+    () =>
+      filtered.filter((n) => {
+        const g = String(n.group || '').toUpperCase();
+        return g !== 'TODAY' && g !== 'YESTERDAY';
+      }),
     [filtered]
   );
 
@@ -67,11 +84,10 @@ export function NotificationsScreen() {
     <View style={styles.screen}>
       <TabHeaderCard />
 
-      {/* Page Title Row */}
       <View style={styles.pageTitleRow}>
         <View style={styles.pageTitleLeft}>
-          <Text style={styles.pageTitle}>Admin Notifications</Text>
-          <Text style={styles.pageSubtitle}>Portal Admin</Text>
+          <Text style={styles.pageTitle}>Admin Alerts</Text>
+          <Text style={styles.pageSubtitle}>Demo stream • Tap any alert to open details</Text>
         </View>
         <TouchableOpacity
           onPress={markAllAsRead}
@@ -85,17 +101,15 @@ export function NotificationsScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Subheader: unread notice */}
       <View style={styles.noticeBar}>
-        <View style={styles.noticeDot} />
-        <Text style={styles.noticeText}>
+        <View style={[styles.noticeDot, allRead && styles.noticeDotRead]} />
+        <Text style={[styles.noticeText, allRead && styles.noticeTextRead]}>
           {unreadCount > 0
-            ? `${unreadCount} pending critical notices`
-            : 'No pending critical notices'}
+            ? `${unreadCount} unread alert${unreadCount === 1 ? '' : 's'}`
+            : 'All caught up — no unread alerts'}
         </Text>
       </View>
 
-      {/* Filter Chips */}
       <View style={styles.filtersWrapper}>
         <ScrollView
           horizontal
@@ -103,23 +117,7 @@ export function NotificationsScreen() {
           contentContainerStyle={styles.chipsScroll}
         >
           {FILTERS.map((f) => {
-            const count =
-              f.id === 'all'
-                ? notifications.length
-                : f.id === 'orders'
-                ? notifications.filter(
-                    (n) =>
-                      n.type === 'ORDER' ||
-                      n.type === 'DELIVERED' ||
-                      n.type === 'RETURN_REQUESTED'
-                  ).length
-                : f.id === 'stock'
-                ? notifications.filter((n) => n.type === 'LOW_STOCK').length
-                : notifications.filter(
-                    (n) =>
-                      n.type === 'SCHOOL_ADDED' || n.type === 'ITEM_PUBLISHED'
-                  ).length;
-
+            const count = (notifications || []).filter((n) => matchesFilter(n, f.id)).length;
             return (
               <Chip
                 key={f.id}
@@ -134,56 +132,86 @@ export function NotificationsScreen() {
         </ScrollView>
       </View>
 
-      {/* Notifications List */}
       <ScrollView
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
       >
-        {/* Today Section */}
-        {todayItems.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>TODAY</Text>
-              <Text style={styles.sectionAction}>Recent first</Text>
-            </View>
-            <View style={styles.cardBox}>
-              {todayItems.map((item) => (
-                <NotificationItem
-                  key={item.id}
-                  notification={item}
-                  onPress={() => markAsRead(item.id)}
-                />
-              ))}
-            </View>
-          </View>
+        {filtered.length === 0 ? (
+          <EmptyState
+            icon="notifications-none"
+            title="No alerts in this filter"
+            subtitle="Try switching filters or interact with orders and stock to generate demo alerts."
+          />
+        ) : (
+          <>
+            {todayItems.length > 0 && (
+              <View style={styles.section}>
+                <View style={styles.sectionHeader}>
+                  <Text style={styles.sectionTitle}>TODAY</Text>
+                  <Text style={styles.sectionAction}>Recent first</Text>
+                </View>
+                <View style={styles.cardBox}>
+                  {todayItems.map((item) => (
+                    <NotificationItem
+                      key={item.id}
+                      notification={item}
+                      onPress={() => handleOpenNotification(item)}
+                    />
+                  ))}
+                </View>
+              </View>
+            )}
+
+            {yesterdayItems.length > 0 && (
+              <View style={styles.section}>
+                <View style={styles.sectionHeader}>
+                  <Text style={styles.sectionTitle}>YESTERDAY</Text>
+                  <Text style={styles.sectionAction}>IST</Text>
+                </View>
+                <View style={styles.cardBox}>
+                  {yesterdayItems.map((item) => (
+                    <NotificationItem
+                      key={item.id}
+                      notification={item}
+                      onPress={() => handleOpenNotification(item)}
+                    />
+                  ))}
+                </View>
+              </View>
+            )}
+
+            {earlierItems.length > 0 && (
+              <View style={styles.section}>
+                <View style={styles.sectionHeader}>
+                  <Text style={styles.sectionTitle}>EARLIER</Text>
+                  <Text style={styles.sectionAction}>Archive</Text>
+                </View>
+                <View style={styles.cardBox}>
+                  {earlierItems.map((item) => (
+                    <NotificationItem
+                      key={item.id}
+                      notification={item}
+                      onPress={() => handleOpenNotification(item)}
+                    />
+                  ))}
+                </View>
+              </View>
+            )}
+          </>
         )}
 
-        {/* Earlier Section */}
-        {earlierItems.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>EARLIER</Text>
-              <Text style={styles.sectionAction}>Archive</Text>
-            </View>
-            <View style={styles.cardBox}>
-              {earlierItems.map((item) => (
-                <NotificationItem
-                  key={item.id}
-                  notification={item}
-                  onPress={() => markAsRead(item.id)}
-                />
-              ))}
-            </View>
-          </View>
-        )}
-
-        {/* Bottom all caught up */}
         <View style={styles.caughtUpContainer}>
-          <Icon name="check-circle" size={24} color={colors.muted} />
-          <Text style={styles.caughtUpTitle}>All caught up</Text>
           <Text style={styles.caughtUpSub}>
-            Automated logs purge every 30 days.
+            Demo alerts update immediately when you adjust stock, orders, or exchanges.
           </Text>
         </View>
       </ScrollView>
@@ -218,11 +246,11 @@ const styles = StyleSheet.create({
   },
   pageSubtitle: {
     fontFamily: fonts.regular,
-    fontSize: 12,
+    fontSize: 11,
     color: colors.muted,
     marginTop: 2,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   markAllText: {
     fontFamily: fonts.semiBold,
@@ -248,10 +276,16 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: colors.primary,
   },
+  noticeDotRead: {
+    backgroundColor: colors.success,
+  },
   noticeText: {
     fontFamily: fonts.medium,
     fontSize: 11,
     color: colors.primary,
+  },
+  noticeTextRead: {
+    color: colors.success,
   },
   filtersWrapper: {
     backgroundColor: colors.surface,
@@ -267,7 +301,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 30,
+    paddingBottom: 36,
   },
   section: {
     marginTop: 14,
@@ -298,19 +332,14 @@ const styles = StyleSheet.create({
   },
   caughtUpContainer: {
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 32,
-    gap: 4,
-  },
-  caughtUpTitle: {
-    fontFamily: fonts.semiBold,
-    fontSize: 13,
-    color: colors.secondary,
-    marginTop: 6,
+    paddingVertical: 24,
+    paddingHorizontal: 20,
+    gap: 3,
   },
   caughtUpSub: {
     fontFamily: fonts.regular,
     fontSize: 11,
     color: colors.muted,
+    textAlign: 'center',
   },
 });

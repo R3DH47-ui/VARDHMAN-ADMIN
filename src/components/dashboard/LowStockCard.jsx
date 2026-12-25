@@ -1,21 +1,9 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { colors, fonts } from '@/theme';
 import { Card, Icon, Button } from '@/components/ui';
 
 export function LowStockCard({ items = [], onRestock, onReportPress }) {
-  const handleRestock = (item) => {
-    if (onRestock) {
-      onRestock(item);
-    } else {
-      Alert.alert(
-        'Restock Alert',
-        `Restock request initiated for ${item.title} (${item.sizeInfo}) at ${item.school}.`,
-        [{ text: 'OK' }]
-      );
-    }
-  };
-
   return (
     <Card style={styles.card} padding={0}>
       <View style={styles.header}>
@@ -28,41 +16,50 @@ export function LowStockCard({ items = [], onRestock, onReportPress }) {
 
         {onReportPress && (
           <TouchableOpacity onPress={onReportPress} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Text style={styles.reportText}>Full report ›</Text>
+            <Text style={styles.reportText}>Products ›</Text>
           </TouchableOpacity>
         )}
       </View>
 
-      <View style={styles.list}>
-        {items.map((item, index) => {
-          const isLast = index === items.length - 1;
-          return (
-            <View
-              key={item.id || `${item.title}-${index}`}
-              style={[styles.itemRow, !isLast && styles.borderBottom]}
-            >
-              <View style={styles.itemInfo}>
-                <Text style={styles.itemTitle}>{item.title || item.name}</Text>
-                <Text style={styles.itemMeta}>
-                  {item.school} • {item.sizeInfo || item.size}
-                </Text>
-                <Text style={styles.stockAlertText}>
-                  {item.unitsLeftText || (item.unitsLeft !== undefined ? `Only ${item.unitsLeft} units left` : 'Low stock')}
-                </Text>
-              </View>
+      {items.length === 0 ? (
+        <View style={styles.emptyBox}>
+          <Text style={styles.emptyText}>All variants are above the low-stock threshold.</Text>
+        </View>
+      ) : (
+        <View style={styles.list}>
+          {items.map((item, index) => {
+            const isLast = index === items.length - 1;
+            return (
+              <View
+                key={item.variantId || item.id || `${item.title}-${index}`}
+                style={[styles.itemRow, !isLast && styles.borderBottom]}
+              >
+                <View style={styles.itemInfo}>
+                  <Text style={styles.itemTitle}>{item.title || item.name}</Text>
+                  <Text style={styles.itemMeta}>
+                    {item.school} • {item.sizeInfo || `Size ${item.size}`}
+                  </Text>
+                  <Text style={styles.stockAlertText}>
+                    {item.unitsLeftText ||
+                      (item.unitsLeft !== undefined ? `Only ${item.unitsLeft} left` : 'Low stock')}
+                  </Text>
+                </View>
 
-              <Button
-                title="RESTOCK"
-                onPress={() => handleRestock(item)}
-                variant="dark"
-                size="sm"
-                style={styles.restockBtn}
-                textStyle={styles.restockBtnText}
-              />
-            </View>
-          );
-        })}
-      </View>
+                {onRestock && (
+                  <Button
+                    title="RESTOCK"
+                    onPress={() => onRestock(item)}
+                    variant="dark"
+                    size="sm"
+                    style={styles.restockBtn}
+                    textStyle={styles.restockBtnText}
+                  />
+                )}
+              </View>
+            );
+          })}
+        </View>
+      )}
     </Card>
   );
 }
@@ -104,6 +101,16 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: 12,
     color: colors.primary,
+  },
+  emptyBox: {
+    padding: 20,
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontFamily: fonts.regular,
+    fontSize: 12,
+    color: colors.muted,
+    textAlign: 'center',
   },
   list: {
     paddingHorizontal: 16,

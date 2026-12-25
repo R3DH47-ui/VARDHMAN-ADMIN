@@ -1,10 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
   FlatList,
   ScrollView,
   TouchableOpacity,
+  RefreshControl,
   StyleSheet,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -14,23 +15,29 @@ import { SearchBar, Chip, Icon, EmptyState } from '@/components/ui';
 import { SchoolRow } from '@/components/schools/SchoolRow';
 import { useAppStore } from '@/store/useAppStore';
 
-const BOARDS = ['All boards', 'CBSE', 'ICSE', 'State Board'];
+const BOARDS = ['All boards', 'CBSE', 'ICSE', 'STATE', 'CAMBRIDGE', 'IB'];
 
 export function SchoolsScreen() {
   const router = useRouter();
   const schools = useAppStore((s) => s.schools);
+  const fetchSchools = useAppStore((s) => s.fetchSchools);
 
+  const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBoard, setSelectedBoard] = useState('All boards');
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await fetchSchools();
+    setRefreshing(false);
+  }, [fetchSchools]);
 
   const filteredSchools = useMemo(() => {
     let result = [...(schools || [])];
 
     if (selectedBoard !== 'All boards') {
       result = result.filter(
-        (s) =>
-          s.affiliationBoard &&
-          s.affiliationBoard.toLowerCase().includes(selectedBoard.toLowerCase())
+        (s) => String(s.board || '').toUpperCase() === selectedBoard
       );
     }
 
@@ -38,9 +45,10 @@ export function SchoolsScreen() {
       const q = searchQuery.toLowerCase().trim();
       result = result.filter(
         (s) =>
-          s.name.toLowerCase().includes(q) ||
-          (s.address && s.address.toLowerCase().includes(q)) ||
-          (s.affiliationBoard && s.affiliationBoard.toLowerCase().includes(q))
+          (s.name || '').toLowerCase().includes(q) ||
+          (s.address || '').toLowerCase().includes(q) ||
+          (s.location || '').toLowerCase().includes(q) ||
+          (s.board || '').toLowerCase().includes(q)
       );
     }
 
@@ -51,15 +59,13 @@ export function SchoolsScreen() {
     <View style={styles.screen}>
       <TabHeaderCard />
 
-      {/* Page Title Row */}
       <View style={styles.pageTitleRow}>
         <Text style={styles.pageTitle}>Partner Schools</Text>
         <Text style={styles.pageSubtitle}>
-          {schools.length} affiliated institutions
+          {schools.length} affiliated {schools.length === 1 ? 'institution' : 'institutions'}
         </Text>
       </View>
 
-      {/* Search Bar */}
       <View style={styles.searchContainer}>
         <SearchBar
           value={searchQuery}
@@ -68,7 +74,6 @@ export function SchoolsScreen() {
         />
       </View>
 
-      {/* Board Filter Chips */}
       <View style={styles.filtersWrapper}>
         <ScrollView
           horizontal
@@ -87,24 +92,30 @@ export function SchoolsScreen() {
         </ScrollView>
       </View>
 
-      {/* Results Header */}
       <View style={styles.resultsBar}>
         <Text style={styles.countText}>
           Showing {filteredSchools.length} {filteredSchools.length === 1 ? 'school' : 'schools'}
         </Text>
       </View>
 
-      {/* Schools FlatList */}
       <FlatList
         data={filteredSchools}
         keyExtractor={(item) => String(item.id)}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
         renderItem={({ item }) => (
           <SchoolRow
             school={item}
             onPress={() => {
               router.push({
                 pathname: '/schools/new',
-                params: { editId: item.id },
+                params: { editId: String(item.id) },
               });
             }}
           />
@@ -116,18 +127,27 @@ export function SchoolsScreen() {
           <EmptyState
             icon="school"
             title="No schools found"
-            subtitle="Try clearing filters or search terms."
-            actionTitle="Reset Search"
+            subtitle={
+              searchQuery || selectedBoard !== 'All boards'
+                ? 'Try clearing filters or search terms.'
+                : 'Tap ADD SCHOOL to add your first partner school.'
+            }
+            actionTitle={
+              searchQuery || selectedBoard !== 'All boards' ? 'Reset Search' : 'Add School'
+            }
             onAction={() => {
-              setSearchQuery('');
-              setSelectedBoard('All boards');
+              if (searchQuery || selectedBoard !== 'All boards') {
+                setSearchQuery('');
+                setSelectedBoard('All boards');
+              } else {
+                router.push('/schools/new');
+              }
             }}
           />
         }
         contentContainerStyle={styles.listContent}
       />
 
-      {/* Floating Action Button (FAB) */}
       <TouchableOpacity
         style={styles.fab}
         onPress={() => router.push('/schools/new')}
@@ -211,7 +231,7 @@ const styles = StyleSheet.create({
   pageTitleRow: {
     paddingHorizontal: 16,
     paddingTop: 4,
-    paddingBottom: 10,
+    paddingBottom: 8,
     backgroundColor: colors.background,
   },
   pageTitle: {

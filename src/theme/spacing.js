@@ -19,6 +19,9 @@ export const radii = {
 export const layout = {
   headerHeight: 64,
   tabBarHeight: 64,
+  floatingTabBarHeight: 52,
+  floatingTabBarBottom: 12,
+  contentBottomClearance: 88,
   stickyBarHeight: 72,
   buttonHeight: 48,
   minTouchTarget: 44,
