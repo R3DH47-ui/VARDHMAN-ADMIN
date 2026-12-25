@@ -9,7 +9,8 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { colors, fonts, radii } from '@/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors, fonts, radii, getTabBarBottomClearance } from '@/theme';
 import { TabHeaderCard } from '@/components/layout';
 import { SearchBar, Chip, Icon, EmptyState } from '@/components/ui';
 import { SchoolRow } from '@/components/schools/SchoolRow';
@@ -19,6 +20,8 @@ const BOARDS = ['All boards', 'CBSE', 'ICSE', 'STATE', 'CAMBRIDGE', 'IB'];
 
 export function SchoolsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const fabBottom = getTabBarBottomClearance(insets.bottom);
   const schools = useAppStore((s) => s.schools);
   const fetchSchools = useAppStore((s) => s.fetchSchools);
 
@@ -145,11 +148,11 @@ export function SchoolsScreen() {
             }}
           />
         }
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingBottom: fabBottom + 64 }]}
       />
 
       <TouchableOpacity
-        style={styles.fab}
+        style={[styles.fab, { bottom: fabBottom }]}
         onPress={() => router.push('/schools/new')}
         activeOpacity={0.85}
       >
@@ -203,7 +206,7 @@ const styles = StyleSheet.create({
     height: 4,
   },
   listBottomPad: {
-    height: 110,
+    height: 12,
   },
   fab: {
     position: 'absolute',
