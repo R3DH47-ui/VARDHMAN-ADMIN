@@ -45,7 +45,7 @@ export function NotificationItem({ notification, onPress }) {
         tileBg: '#F3F0EC',
       };
     }
-    if (norm.includes('RETURN')) {
+    if (norm.includes('RETURN') || norm.includes('EXCHANGE')) {
       return {
         icon: 'swap-horiz',
         iconColor: colors.warningText,
@@ -73,15 +73,12 @@ export function NotificationItem({ notification, onPress }) {
       onPress={onPress}
       activeOpacity={0.7}
     >
-      {/* Unread indicator dot */}
       {isUnread && <View style={styles.unreadDot} />}
 
-      {/* Icon tile */}
       <View style={[styles.iconTile, { backgroundColor: tile.tileBg }]}>
         <Icon name={tile.icon} size={18} color={tile.iconColor} />
       </View>
 
-      {/* Content */}
       <View style={styles.contentCol}>
         <View style={styles.topRow}>
           <Text style={styles.title} numberOfLines={1}>
@@ -92,7 +89,6 @@ export function NotificationItem({ notification, onPress }) {
 
         {descDisplay ? <Text style={styles.description}>{descDisplay}</Text> : null}
 
-        {/* Tags Row */}
         {tagsList && tagsList.length > 0 && (
           <View style={styles.tagsRow}>
             {tagsList.map((tag, idx) => (

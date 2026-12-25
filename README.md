@@ -30,6 +30,9 @@
 
 ---
 
+> [!IMPORTANT]
+> **Interactive UI Preview (Demo Data Only):** This `feature/admin-ui-preview` branch runs **100% offline** using in-memory sample data from `src/demo/`. **No backend server, database, Firebase config, or `.env` file is required.** All additions, edits, restocks, order updates, and alerts update immediately across screens during your session (use **Account Menu → Reset Demo Data** anytime to restore defaults).
+
 ## 📌 Overview
 
 **Vardhman Admin Portal** is a dedicated mobile operations and inventory management system designed for **Vardhman School Uniforms (VSU)**. It equips floor administrators, inventory controllers, and logistics personnel with a fast, touch-first tool to oversee multi-school uniform catalogs, track real-time SKU stock levels, manage low-inventory replenishment alerts, and process partner school distribution schedules directly from Android devices.
@@ -254,27 +257,50 @@ VARDHMAN-ADMIN-APK/
 - **[npm](https://www.npmjs.com/)**: Version `9.x` or higher
 - **Android Environment**: [Android Studio](https://developer.android.com/studio) (for local Emulator testing) or the **[Expo Go](https://expo.dev/go)** app on a physical Android device
 
+### Screens Included in This Preview
+
+| Screen | Route | Highlights |
+| :--- | :--- | :--- |
+| **Demo Sign In** | `/login` | Email/password demo login plus one-tap **Demo Admin** and **Demo Staff** role buttons |
+| **Dashboard** | `/(tabs)` | Dynamic KPIs, quick links (`Orders`, `Exchanges`, `Staff`), recent orders with clickable status badges (jump straight to filtered Orders), low-stock restock sheet, and partner schools |
+| **Products Catalog** | `/(tabs)/products` | Search, school/low-stock/category chips, sorting sheet, pull-to-refresh, and tap-to-edit |
+| **Add / Edit Product** | `/products/new` | Full form with school/class mapping, pricing validation, string size variants, photo picker, draft toggle, and delete |
+| **Partner Schools** | `/(tabs)/schools` | Search, board filter (`CBSE`, `ICSE`, `STATE`, `CAMBRIDGE`, `IB`), dynamic mapped product counts |
+| **Add / Edit School** | `/schools/new` | Crest picker, board selector sheet, class preset chips, customer-app visibility toggle, and delete |
+| **Orders & Dispatch** | `/orders` | Filter tabs (`All`, `New`, `Packed`, `Shipped`, `Out for Delivery`, `Delivered`, `Cancelled`) with counts and search; supports `?status=` deep filter from Home |
+| **Order Detail** | `/orders/[id]` | Customer address, itemized totals, forward-only status transition sheet, courier/tracking fields, cancel restock, and timeline |
+| **Exchange Requests** | `/exchanges` | Status filters, approve/reject/complete actions with optional returned-item restocking |
+| **Staff Management** | `/staff` | Admin-only team directory, add member sheet, role toggle, and enable/disable controls with self-lockout guard |
+| **Admin Alerts** | `/(tabs)/notifications` | IST-grouped alerts (`TODAY`, `YESTERDAY`, `EARLIER`), category filters, mark read, mark all read, and tap-through navigation |
+
 ### Installation &amp; Execution
 
-1. **Clone the repository**:
+1. **Clone the repository and switch to the preview branch**:
    ```bash
-   git clone https://github.com/R3DH47-ui/VARDHMAN-ADMIN-APK.git
-   cd VARDHMAN-ADMIN-APK
+   git clone https://github.com/R3DH47-ui/VARDHMAN-ADMIN.git
+   cd VARDHMAN-ADMIN
+   git checkout feature/admin-ui-preview
    ```
 
-2. **Install project dependencies**:
+2. **Install project dependencies** (no `.env` or Firebase files needed):
    ```bash
-   npm install --legacy-peer-deps
+   npm install
    ```
 
 3. **Start the Expo development server**:
    ```bash
-   npm start
+   npx expo start
    ```
 
 4. **Launch on Android**:
-   - Press <kbd>a</kbd> in the terminal to automatically connect to an active Android Emulator or USB-tethered Android device.
-   - Alternatively, scan the generated terminal QR code with the **Expo Go** application.
+   - Press <kbd>a</kbd> in the terminal to open on an active Android Emulator or USB-connected device.
+   - Or scan the QR code with the **Expo Go** app on your phone.
+
+5. **Demo Login Credentials**:
+   - **Admin Role**: `admin@vardhman.demo` (any 4+ character password) — or tap **DEMO ADMIN**
+   - **Staff Role**: `staff@vardhman.demo` (any 4+ character password) — or tap **DEMO STAFF**
+
+> All edits stay in memory for the preview session. No backend API or real database is contacted.
 
 ---
 

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
-import { colors, fonts, radii } from '@/theme';
+import { colors, fonts } from '@/theme';
 import { Card, Icon } from '@/components/ui';
 
 export function PartnerSchoolsCard({ schools = [] }) {
@@ -10,9 +10,7 @@ export function PartnerSchoolsCard({ schools = [] }) {
   return (
     <Card style={styles.card} padding={0}>
       <View style={styles.header}>
-        <Text style={styles.title}>
-          Partner Schools ({schools.length} Active)
-        </Text>
+        <Text style={styles.title}>Partner Schools ({schools.length} Active)</Text>
         <TouchableOpacity
           onPress={() => router.push('/schools/new')}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -43,7 +41,12 @@ export function PartnerSchoolsCard({ schools = [] }) {
               <View style={styles.schoolInfo}>
                 <Text style={styles.schoolName}>{school.name}</Text>
                 <Text style={styles.schoolMeta}>
-                  {school.classRangeDisplay || school.classRange || (school.classes?.length ? `${school.classes[0]} to ${school.classes[school.classes.length - 1]}` : '')} • {school.productCount || 0} products
+                  {school.classRangeDisplay ||
+                    school.classRange ||
+                    (school.classes?.length
+                      ? `${school.classes[0]} to ${school.classes[school.classes.length - 1]}`
+                      : '')}{' '}
+                  • {school.productCount || 0} products
                 </Text>
               </View>
 

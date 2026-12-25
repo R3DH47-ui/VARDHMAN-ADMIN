@@ -4,16 +4,15 @@ import { colors, fonts, radii } from '@/theme';
 import { StatusBadge, Card } from '@/components/ui';
 import { formatINR } from '@/utils/format';
 
-export function RecentOrdersCard({ orders = [], onViewAll }) {
+export function RecentOrdersCard({ orders = [], onViewAll, onOrderPress, onStatusPress }) {
   return (
     <Card style={styles.card} padding={0}>
-      {/* Header */}
       <View style={styles.header}>
         <View style={styles.titleRow}>
           <Text style={styles.sectionTitle}>Recent Orders</Text>
-          <View style={styles.liveBadge}>
-            <View style={styles.liveDot} />
-            <Text style={styles.liveText}>LIVE</Text>
+          <View style={styles.demoBadge}>
+            <View style={styles.demoDot} />
+            <Text style={styles.demoText}>DEMO</Text>
           </View>
         </View>
 
@@ -24,37 +23,52 @@ export function RecentOrdersCard({ orders = [], onViewAll }) {
         )}
       </View>
 
-      {/* Orders List */}
-      <View style={styles.list}>
-        {orders.map((order, index) => {
-          const isLast = index === orders.length - 1;
-          return (
-            <View
-              key={order.id || order.orderNumber}
-              style={[styles.orderItem, !isLast && styles.borderBottom]}
-            >
-              <View style={styles.orderLeft}>
-                <View style={styles.orderNumberRow}>
-                  <Text style={styles.orderNumber}>{order.orderNumber || order.id}</Text>
-                  <Text style={styles.dotSeparator}>•</Text>
-                  <Text style={styles.schoolName} numberOfLines={1}>
-                    {order.schoolName || order.schoolFull || order.school}
+      {orders.length === 0 ? (
+        <View style={styles.emptyBox}>
+          <Text style={styles.emptyText}>No orders in the demo store yet.</Text>
+        </View>
+      ) : (
+        <View style={styles.list}>
+          {orders.map((order, index) => {
+            const isLast = index === orders.length - 1;
+            const Wrapper = onOrderPress ? TouchableOpacity : View;
+            return (
+              <Wrapper
+                key={order.id || order.orderNumber}
+                onPress={onOrderPress ? () => onOrderPress(order) : undefined}
+                activeOpacity={0.7}
+                style={[styles.orderItem, !isLast && styles.borderBottom]}
+              >
+                <View style={styles.orderLeft}>
+                  <View style={styles.orderNumberRow}>
+                    <Text style={styles.orderNumber} numberOfLines={1}>
+                      {order.school || 'Universal'}
+                    </Text>
+                    <Text style={styles.dotSeparator}>•</Text>
+                    <Text style={styles.schoolName} numberOfLines={1}>
+                      {order.orderNumber || String(order.id).slice(0, 8)}
+                    </Text>
+                  </View>
+                  <Text style={styles.itemSummary} numberOfLines={1}>
+                    {order.item}
                   </Text>
+                  <Text style={styles.timeText}>{order.time}</Text>
                 </View>
-                <Text style={styles.itemSummary} numberOfLines={1}>
-                  {order.itemSummary || order.item}
-                </Text>
-                <Text style={styles.timeText}>{order.time}</Text>
-              </View>
 
-              <View style={styles.orderRight}>
-                <Text style={styles.amountText}>{formatINR(order.amount)}</Text>
-                <StatusBadge status={order.status} style={styles.badge} />
-              </View>
-            </View>
-          );
-        })}
-      </View>
+                <View style={styles.orderRight}>
+                  <Text style={styles.amountText}>{formatINR(order.amount)}</Text>
+                  <StatusBadge
+                    status={order.status}
+                    style={styles.badge}
+                    onPress={onStatusPress ? () => onStatusPress(order.status) : undefined}
+                    accessibilityLabel={`Show ${order.statusLabel || order.status} orders`}
+                  />
+                </View>
+              </Wrapper>
+            );
+          })}
+        </View>
+      )}
     </Card>
   );
 }
@@ -84,31 +98,43 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.ink,
   },
-  liveBadge: {
+  demoBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#E6F4EA',
+    backgroundColor: colors.amberTile,
+    borderWidth: 1,
+    borderColor: colors.warningTagBorder,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: radii.full,
     gap: 4,
   },
-  liveDot: {
+  demoDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: colors.success,
+    backgroundColor: colors.warningText,
   },
-  liveText: {
+  demoText: {
     fontFamily: fonts.bold,
     fontSize: 9,
-    color: colors.success,
+    color: colors.warningText,
     letterSpacing: 0.5,
   },
   viewAllText: {
     fontFamily: fonts.medium,
     fontSize: 12,
     color: colors.primary,
+  },
+  emptyBox: {
+    padding: 20,
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontFamily: fonts.regular,
+    fontSize: 12,
+    color: colors.muted,
+    textAlign: 'center',
   },
   list: {
     paddingHorizontal: 16,
@@ -142,7 +168,7 @@ const styles = StyleSheet.create({
   },
   schoolName: {
     fontFamily: fonts.medium,
-    fontSize: 12,
+    fontSize: 11,
     color: colors.secondary,
     flex: 1,
   },

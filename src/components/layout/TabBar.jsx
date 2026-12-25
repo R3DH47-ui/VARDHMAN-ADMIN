@@ -6,12 +6,20 @@ import {
   Animated,
   AccessibilityInfo,
   StyleSheet,
+  useWindowDimensions,
+  Platform,
+  UIManager,
+  LayoutAnimation,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, usePathname } from 'expo-router';
-import { colors, fonts } from '@/theme';
+import { colors, fonts, radii } from '@/theme';
 import { Icon } from '@/components/ui';
 import { useAppStore } from '@/store/useAppStore';
+
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 const TABS = [
   { name: 'index', label: 'Dashboard', icon: 'dashboard', path: '/(tabs)' },
@@ -20,116 +28,131 @@ const TABS = [
   { name: 'notifications', label: 'Alerts', icon: 'notifications', path: '/(tabs)/notifications' },
 ];
 
-const CIRCLE_SIZE = 52;
-const ICON_SCALE_ACTIVE = 1.18;
-
 function TabItem({ tab, isFocused, onPress, unreadCount, reduceMotion }) {
-  const circleScale = useRef(new Animated.Value(isFocused ? 1 : 0)).current;
-  const circleOpacity = useRef(new Animated.Value(isFocused ? 1 : 0)).current;
-  const iconScale = useRef(new Animated.Value(isFocused ? ICON_SCALE_ACTIVE : 1)).current;
-
+  const iconScale = useRef(new Animated.Value(isFocused ? 1.08 : 1)).current;
+  const labelOpacity = useRef(new Animated.Value(isFocused ? 1 : 0)).current;
+  const pressScale = useRef(new Animated.Value(1)).current;
   const prevFocused = useRef(isFocused);
 
   useEffect(() => {
     if (isFocused === prevFocused.current) return;
     prevFocused.current = isFocused;
 
+    if (reduceMotion) {
+      iconScale.setValue(isFocused ? 1.08 : 1);
+      labelOpacity.setValue(isFocused ? 1 : 0);
+      return;
+    }
+
     if (isFocused) {
-      if (reduceMotion) {
-        circleOpacity.setValue(1);
-        circleScale.setValue(1);
-        iconScale.setValue(ICON_SCALE_ACTIVE);
-      } else {
-        circleScale.setValue(0.3);
-        circleOpacity.setValue(1);
-        Animated.parallel([
-          Animated.timing(circleScale, {
-            toValue: 1,
-            duration: 220,
-            useNativeDriver: true,
-          }),
-          Animated.spring(iconScale, {
-            toValue: ICON_SCALE_ACTIVE,
-            useNativeDriver: true,
-            speed: 18,
-            bounciness: 10,
-          }),
-        ]).start();
-      }
-    } else if (reduceMotion) {
-      circleOpacity.setValue(0);
-      circleScale.setValue(0);
-      iconScale.setValue(1);
-    } else {
       Animated.parallel([
-        Animated.timing(circleOpacity, {
-          toValue: 0,
-          duration: 150,
+        Animated.spring(iconScale, {
+          toValue: 1.08,
+          useNativeDriver: true,
+          speed: 20,
+          bounciness: 8,
+        }),
+        Animated.timing(labelOpacity, {
+          toValue: 1,
+          duration: 180,
           useNativeDriver: true,
         }),
+      ]).start();
+    } else {
+      Animated.parallel([
         Animated.timing(iconScale, {
           toValue: 1,
           duration: 150,
           useNativeDriver: true,
         }),
-      ]).start(() => {
-        circleScale.setValue(0);
-      });
+        Animated.timing(labelOpacity, {
+          toValue: 0,
+          duration: 120,
+          useNativeDriver: true,
+        }),
+      ]).start();
     }
-  }, [isFocused, reduceMotion, circleScale, circleOpacity, iconScale]);
+  }, [isFocused, reduceMotion, iconScale, labelOpacity]);
+
+  const handlePressIn = () => {
+    if (reduceMotion) return;
+    Animated.spring(pressScale, {
+      toValue: 0.94,
+      useNativeDriver: true,
+      speed: 24,
+      bounciness: 4,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    if (reduceMotion) return;
+    Animated.spring(pressScale, {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 20,
+      bounciness: 8,
+    }).start();
+  };
 
   const isAlertTab = tab.name === 'notifications';
+  const alertSuffix = isAlertTab && unreadCount > 0 ? `, ${unreadCount} unread alerts` : '';
 
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityState={isFocused ? { selected: true } : {}}
-      accessibilityLabel={tab.label}
+      accessibilityRole="tab"
+      accessibilityState={isFocused ? { selected: true } : { selected: false }}
+      accessibilityLabel={`${tab.label} tab${alertSuffix}`}
       onPress={onPress}
-      style={styles.tabButton}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
+      style={styles.touchTarget}
+      hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
     >
-      <View style={styles.iconArea}>
-        <Animated.View
-          style={[
-            styles.circleHighlight,
-            {
-              opacity: circleOpacity,
-              transform: [{ scale: circleScale }],
-            },
-          ]}
-        />
-        <Animated.View style={{ transform: [{ scale: iconScale }] }}>
-          <Icon
-            name={tab.icon}
-            size={22}
-            color={isFocused ? colors.primary : colors.muted}
-          />
-        </Animated.View>
-        {isAlertTab && unreadCount > 0 && (
-          <View style={styles.badgeDot}>
-            <Text style={styles.badgeText}>
-              {unreadCount > 9 ? '9+' : unreadCount}
-            </Text>
-          </View>
-        )}
-      </View>
-      <Text
+      <Animated.View
         style={[
-          styles.label,
-          isFocused ? styles.labelActive : styles.labelInactive,
+          styles.itemPill,
+          isFocused ? styles.activeItemPill : styles.inactiveItemPill,
+          { transform: [{ scale: pressScale }] },
         ]}
       >
-        {tab.label}
-      </Text>
+        <View style={styles.iconWrap}>
+          <Animated.View style={{ transform: [{ scale: iconScale }] }}>
+            <Icon
+              name={tab.icon}
+              size={22}
+              color={isFocused ? colors.primary : colors.muted}
+            />
+          </Animated.View>
+
+          {isAlertTab && unreadCount > 0 && (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </Text>
+            </View>
+          )}
+        </View>
+
+        {isFocused && (
+          <Animated.Text
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            style={[styles.activeLabel, { opacity: labelOpacity }]}
+          >
+            {tab.label}
+          </Animated.Text>
+        )}
+      </Animated.View>
     </Pressable>
   );
 }
 
-export function TabBar({ state, descriptors, navigation }) {
+export function TabBar({ state, navigation }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const pathname = usePathname();
   const unreadCount = useAppStore((s) => s.getUnreadCount());
+  const { width: windowWidth } = useWindowDimensions();
 
   const [reduceMotion, setReduceMotion] = useState(false);
 
@@ -152,10 +175,15 @@ export function TabBar({ state, descriptors, navigation }) {
   }, []);
 
   const routes = state?.routes || TABS.map((t) => ({ name: t.name, key: t.name }));
+  const bottomMargin = Math.max(insets.bottom, 12);
+  const maxPillWidth = Math.min(windowWidth - 32, 420);
 
   return (
-    <View style={[styles.wrapper, { paddingBottom: Math.max(insets.bottom, 6) }]}>
-      <View style={styles.tabContainer}>
+    <View
+      style={[styles.floatingWrapper, { bottom: bottomMargin }]}
+      pointerEvents="box-none"
+    >
+      <View style={[styles.pillContainer, { maxWidth: maxPillWidth }]}>
         {routes.map((route, index) => {
           const isFocused = state ? state.index === index : pathname.includes(route.name);
           const tabConfig = TABS.find((t) => t.name === route.name) || {
@@ -165,6 +193,23 @@ export function TabBar({ state, descriptors, navigation }) {
           };
 
           const handlePress = () => {
+            if (!reduceMotion) {
+              LayoutAnimation.configureNext({
+                duration: 220,
+                create: {
+                  type: LayoutAnimation.Types.easeInEaseOut,
+                  property: LayoutAnimation.Properties.opacity,
+                },
+                update: {
+                  type: LayoutAnimation.Types.easeInEaseOut,
+                },
+                delete: {
+                  type: LayoutAnimation.Types.easeInEaseOut,
+                  property: LayoutAnimation.Properties.opacity,
+                },
+              });
+            }
+
             if (navigation && typeof navigation.emit === 'function') {
               const event = navigation.emit({
                 type: 'tabPress',
@@ -200,42 +245,78 @@ export function TabBar({ state, descriptors, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  wrapper: {
-    backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: 6,
-  },
-  tabContainer: {
-    flexDirection: 'row',
-    height: 52,
-    alignItems: 'center',
-    justifyContent: 'space-around',
-  },
-  tabButton: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 44,
-  },
-  iconArea: {
-    width: CIRCLE_SIZE,
-    height: CIRCLE_SIZE * 0.62,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  circleHighlight: {
+  floatingWrapper: {
     position: 'absolute',
-    width: CIRCLE_SIZE,
-    height: CIRCLE_SIZE * 0.62,
-    borderRadius: CIRCLE_SIZE / 2,
-    backgroundColor: 'rgba(176, 0, 15, 0.14)',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 999,
   },
-  badgeDot: {
+  pillContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: radii.full,
+    paddingHorizontal: 6,
+    paddingVertical: 5,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 4,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.12,
+        shadowRadius: 14,
+      },
+      android: {
+        elevation: 8,
+      },
+      default: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.12,
+        shadowRadius: 14,
+      },
+    }),
+  },
+  touchTarget: {
+    minHeight: 44,
+    minWidth: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  itemPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.full,
+  },
+  activeItemPill: {
+    backgroundColor: colors.blush,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: colors.blushBorder,
+  },
+  inactiveItemPill: {
+    backgroundColor: 'transparent',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  iconWrap: {
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 26,
+    height: 26,
+  },
+  badge: {
     position: 'absolute',
     top: -4,
-    right: 0,
+    right: -8,
     minWidth: 16,
     height: 16,
     borderRadius: 8,
@@ -245,24 +326,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
     borderWidth: 1.5,
     borderColor: colors.surface,
-    zIndex: 5,
+    zIndex: 10,
   },
   badgeText: {
     color: '#FFFFFF',
     fontFamily: fonts.bold,
-    fontSize: 8,
-    lineHeight: 10,
+    fontSize: 8.5,
+    lineHeight: 11,
   },
-  label: {
-    fontSize: 10,
-    marginTop: 2,
-  },
-  labelActive: {
-    fontFamily: fonts.bold,
+  activeLabel: {
+    fontFamily: fonts.semiBold,
+    fontSize: 13,
     color: colors.primary,
-  },
-  labelInactive: {
-    fontFamily: fonts.medium,
-    color: colors.muted,
+    marginLeft: 6,
+    letterSpacing: -0.2,
   },
 });

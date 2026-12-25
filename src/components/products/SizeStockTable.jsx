@@ -23,7 +23,7 @@ export function SizeStockTable({ sizes = [], onChangeSizes }) {
     if (lastSize && !isNaN(Number(lastSize))) {
       nextSize = String(Number(lastSize) + 2);
     }
-    onChangeSizes([...sizes, { size: nextSize, stock: '10' }]);
+    onChangeSizes([...sizes, { variantId: null, size: nextSize, color: 'Default', stock: '10' }]);
   };
 
   return (

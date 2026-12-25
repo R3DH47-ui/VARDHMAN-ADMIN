@@ -3,17 +3,21 @@ import { View, Text, StyleSheet } from 'react-native';
 import { colors, fonts, radii } from '@/theme';
 
 export function OverviewCard({
-  actionCount = 2,
-  greeting = 'Good morning, Rakesh',
-  subtitle = 'High dispatch volume scheduled for Greenfield & DAV today.',
-  progressPercent = 76,
+  actionCount = 0,
+  greeting = 'Admin Dashboard',
+  subtitle = 'Interactive preview using local demo data.',
+  progressPercent = 0,
 }) {
+  const safePercent = Math.max(0, Math.min(100, Number(progressPercent) || 0));
+
   return (
     <View style={styles.card}>
       <View style={styles.headerRow}>
         <Text style={styles.microHeader}>OPERATIONAL OVERVIEW</Text>
         <View style={styles.actionPill}>
-          <Text style={styles.actionPillText}>{actionCount} ACTION ITEMS</Text>
+          <Text style={styles.actionPillText}>
+            {actionCount} {actionCount === 1 ? 'ACTION ITEM' : 'ACTION ITEMS'}
+          </Text>
         </View>
       </View>
 
@@ -22,11 +26,11 @@ export function OverviewCard({
 
       <View style={styles.progressContainer}>
         <View style={styles.progressHeader}>
-          <Text style={styles.progressLabel}>Dispatch Target</Text>
-          <Text style={styles.progressValue}>{progressPercent}% Target</Text>
+          <Text style={styles.progressLabel}>Daily Revenue Target</Text>
+          <Text style={styles.progressValue}>{safePercent}%</Text>
         </View>
         <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${progressPercent}%` }]} />
+          <View style={[styles.progressFill, { width: `${safePercent}%` }]} />
         </View>
       </View>
     </View>
@@ -40,7 +44,7 @@ const styles = StyleSheet.create({
     padding: 18,
     marginHorizontal: 16,
     marginTop: 14,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   headerRow: {
     flexDirection: 'row',

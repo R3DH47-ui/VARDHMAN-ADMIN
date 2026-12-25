@@ -37,10 +37,8 @@ export function PhotoUploader({
         const newUri = result.assets[0].uri;
         onChangePhotos([...photos, newUri]);
       }
-    } catch (err) {
-      // Fallback for mock/offline testing
-      const sampleUri = 'https://images.unsplash.com/photo-1596755094514-f87e34085b2c?w=400&auto=format&fit=crop';
-      onChangePhotos([...photos, sampleUri]);
+    } catch (_) {
+      Alert.alert('Image Picker Unavailable', 'Could not open gallery in this environment.');
     }
   };
 

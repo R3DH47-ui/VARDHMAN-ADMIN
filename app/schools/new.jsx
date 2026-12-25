@@ -13,8 +13,8 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radii } from '@/theme';
 import { AppHeader, StickyActionBar } from '@/components/layout';
 import { Card, FormField, Toggle, BottomSheet, Icon } from '@/components/ui';
-import { LogoUploader } from '@/components/schools/LogoUploader';
 import { ClassChipGrid } from '@/components/schools/ClassChipGrid';
+import { LogoUploader } from '@/components/schools/LogoUploader';
 import { useAppStore } from '@/store/useAppStore';
 import { AFFILIATION_BOARDS } from '@/constants';
 import { ALL_CLASSES } from '@/utils/classes';
@@ -22,74 +22,48 @@ import { ALL_CLASSES } from '@/utils/classes';
 export default function AddSchoolScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
-  const editId = params.editId;
+  const editId = params.editId ? String(params.editId) : null;
 
   const schools = useAppStore((s) => s.schools);
   const addSchool = useAppStore((s) => s.addSchool);
   const updateSchool = useAppStore((s) => s.updateSchool);
+  const deleteSchool = useAppStore((s) => s.deleteSchool);
 
-  // If editing an existing school
   const existingSchool = useMemo(
-    () => (editId ? schools.find((s) => s.id === editId) : null),
+    () => (editId ? schools.find((s) => String(s.id) === editId) : null),
     [editId, schools]
   );
 
-  // Form states (Pre-filled with Greenfield Public School defaults if empty or matches Figma screenshot)
-  const [logoUri, setLogoUri] = useState(
-    existingSchool?.logo ||
-      'https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=200&auto=format&fit=crop'
-  );
-  const [schoolName, setSchoolName] = useState(
-    existingSchool?.name || 'Greenfield Public School'
-  );
-  const [affiliationBoard, setAffiliationBoard] = useState(
-    existingSchool?.affiliationBoard || 'CBSE (Central Board of Secondary Education)'
-  );
-  const [address, setAddress] = useState(
-    existingSchool?.address ||
-      'Plot 14, Sector 6, Dwarka, New Delhi - 110075'
-  );
+  const [logoUrl, setLogoUrl] = useState(existingSchool?.logoUrl || null);
+  const [schoolName, setSchoolName] = useState(existingSchool?.name || '');
+  const [shortName, setShortName] = useState(existingSchool?.shortName || '');
+  const [board, setBoard] = useState(existingSchool?.board || 'CBSE');
+  const [address, setAddress] = useState(existingSchool?.address || '');
+  const [location, setLocation] = useState(existingSchool?.location || '');
   const [selectedClasses, setSelectedClasses] = useState(
-    existingSchool?.classes || [
-      'Nursery',
-      'LKG',
-      'UKG',
-      'Class 1',
-      'Class 2',
-      'Class 3',
-      'Class 4',
-      'Class 5',
-      'Class 6',
-      'Class 7',
-      'Class 8',
-    ]
+    existingSchool?.classes?.length > 0 ? [...existingSchool.classes] : ALL_CLASSES.slice(0, 11)
   );
   const [showInCustomerApp, setShowInCustomerApp] = useState(
-    existingSchool?.isVisibleInApp !== undefined
-      ? existingSchool.isVisibleInApp
+    existingSchool?.showInCustomerApp !== undefined
+      ? existingSchool.showInCustomerApp
       : true
   );
 
-  // Modal & submission state
   const [boardSheetVisible, setBoardSheetVisible] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const activeBoardLabel =
+    AFFILIATION_BOARDS.find((b) => b.value === board)?.label || board;
 
   const handleSaveSchool = async () => {
     const trimmedName = schoolName.trim();
-    if (!trimmedName) {
-      Alert.alert('Validation Error', 'Please enter school name.');
-      return;
-    }
     if (trimmedName.length < 2) {
       Alert.alert('Validation Error', 'School name must be at least 2 characters.');
       return;
     }
     if (trimmedName.length > 150) {
       Alert.alert('Validation Error', 'School name must not exceed 150 characters.');
-      return;
-    }
-    if (address.trim().length > 300) {
-      Alert.alert('Validation Error', 'Address must not exceed 300 characters.');
       return;
     }
     if (selectedClasses.length === 0) {
@@ -99,33 +73,59 @@ export default function AddSchoolScreen() {
 
     setIsSubmitting(true);
     try {
-      const schoolPayload = {
+      const payload = {
         name: trimmedName,
-        affiliationBoard,
+        shortName: shortName.trim() || undefined,
+        board,
         address: address.trim(),
+        location: location.trim(),
         classes: selectedClasses,
-        classRangeDisplay: `${selectedClasses[0]} to ${selectedClasses[selectedClasses.length - 1]}`,
-        logo: logoUri,
-        isVisibleInApp: showInCustomerApp,
-        productCount: existingSchool?.productCount || 0,
+        logoUrl: logoUrl || null,
+        showInCustomerApp,
       };
 
       if (existingSchool) {
-        await updateSchool(existingSchool.id, schoolPayload);
-        Alert.alert('Success', 'School details updated!', [
+        await updateSchool(existingSchool.id, payload);
+        Alert.alert('Updated', 'School details updated in demo store!', [
           { text: 'OK', onPress: () => router.back() },
         ]);
       } else {
-        await addSchool(schoolPayload);
-        Alert.alert('Success', 'New school added successfully!', [
+        await addSchool(payload);
+        Alert.alert('Saved', 'New demo school added!', [
           { text: 'OK', onPress: () => router.back() },
         ]);
       }
     } catch (err) {
-      Alert.alert('Error', err.message || 'Failed to save school.');
+      Alert.alert('Save Failed', err?.message || 'Failed to save school.');
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleDelete = () => {
+    if (!existingSchool) return;
+    Alert.alert(
+      'Delete School',
+      `Remove "${existingSchool.name}"? Its products will switch to Universal.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            setIsDeleting(true);
+            try {
+              await deleteSchool(existingSchool.id);
+              router.back();
+            } catch (err) {
+              Alert.alert('Delete Failed', err?.message || 'Could not delete school.');
+            } finally {
+              setIsDeleting(false);
+            }
+          },
+        },
+      ]
+    );
   };
 
   return (
@@ -134,9 +134,16 @@ export default function AddSchoolScreen() {
       style={styles.screen}
     >
       <AppHeader
-        title={existingSchool ? 'Admin Edit School' : 'Admin Add School'}
-        subtitle="PORTAL ADMIN"
+        title={existingSchool ? 'Edit School' : 'Add School'}
+        subtitle="PARTNER INSTITUTION (DEMO)"
         showBack
+        rightActions={
+          existingSchool ? (
+            <TouchableOpacity onPress={handleDelete} disabled={isDeleting}>
+              <Icon name="delete" size={20} color={colors.error} />
+            </TouchableOpacity>
+          ) : null
+        }
       />
 
       <ScrollView
@@ -144,13 +151,13 @@ export default function AddSchoolScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Card 1: Crest / Logo */}
         <Card style={styles.formCard}>
-          <LogoUploader logoUri={logoUri} onChangeLogo={setLogoUri} />
+          <LogoUploader logoUri={logoUrl} onChangeLogo={setLogoUrl} />
         </Card>
 
-        {/* Card 2: School Details */}
         <Card style={styles.formCard}>
+          <Text style={styles.cardHeader}>School Details</Text>
+
           <FormField
             label="School Name"
             value={schoolName}
@@ -159,18 +166,30 @@ export default function AddSchoolScreen() {
             required
           />
 
-          {/* Affiliation Board Picker */}
+          <FormField
+            label="Short Name (Optional)"
+            value={shortName}
+            onChangeText={setShortName}
+            placeholder="e.g. GREENFIELD"
+          />
+
           <FormField
             label="Affiliation Board"
-            value={affiliationBoard}
+            value={activeBoardLabel}
             editable={false}
             onPress={() => setBoardSheetVisible(true)}
             rightIcon={<Icon name="expand-more" size={20} color={colors.secondary} />}
           />
 
-          {/* Address & Campus Location */}
           <FormField
-            label="Address & Campus Location"
+            label="City / Area (Location)"
+            value={location}
+            onChangeText={setLocation}
+            placeholder="e.g. Civil Lines, Ludhiana"
+          />
+
+          <FormField
+            label="Full Address"
             value={address}
             onChangeText={setAddress}
             placeholder="Campus address, sector, city, pin code..."
@@ -179,7 +198,6 @@ export default function AddSchoolScreen() {
           />
         </Card>
 
-        {/* Card 3: Classes Covered */}
         <Card style={styles.formCard}>
           <Text style={styles.cardHeader}>Classes covered by this school</Text>
           <Text style={styles.cardSub}>Select every class this school has.</Text>
@@ -192,47 +210,40 @@ export default function AddSchoolScreen() {
           />
         </Card>
 
-        {/* Card 4: Customer App Visibility */}
         <Card style={styles.formCard}>
           <Toggle
             value={showInCustomerApp}
             onValueChange={setShowInCustomerApp}
             label="Show in customer app"
-            description="Make school and uniform catalog visible to parents"
+            description="Toggle demo visibility flag for customer storefront"
           />
         </Card>
       </ScrollView>
 
-      {/* Sticky Action Bar */}
       <StickyActionBar
         leftTitle="CANCEL"
         onLeftPress={() => router.back()}
-        rightTitle="SAVE SCHOOL"
+        rightTitle={existingSchool ? 'UPDATE SCHOOL' : 'SAVE SCHOOL'}
         onRightPress={handleSaveSchool}
         rightLoading={isSubmitting}
       />
 
-      {/* Affiliation Board Bottom Sheet */}
       <BottomSheet
         visible={boardSheetVisible}
         onClose={() => setBoardSheetVisible(false)}
         title="Select Affiliation Board"
       >
         <View style={styles.boardList}>
-          {AFFILIATION_BOARDS.map((board) => {
-            const boardName = typeof board === 'object' ? (board.label || board.value) : board;
-            const isSelected = boardName === affiliationBoard;
+          {AFFILIATION_BOARDS.map((b) => {
+            const isSelected = b.value === board;
             return (
               <TouchableOpacity
-                key={boardName}
+                key={b.value}
                 onPress={() => {
-                  setAffiliationBoard(boardName);
+                  setBoard(b.value);
                   setBoardSheetVisible(false);
                 }}
-                style={[
-                  styles.boardOptionRow,
-                  isSelected && styles.boardOptionRowActive,
-                ]}
+                style={[styles.boardOptionRow, isSelected && styles.boardOptionRowActive]}
               >
                 <Text
                   style={[
@@ -240,11 +251,9 @@ export default function AddSchoolScreen() {
                     isSelected && styles.boardOptionTextActive,
                   ]}
                 >
-                  {boardName}
+                  {b.label}
                 </Text>
-                {isSelected && (
-                  <Icon name="check" size={18} color={colors.primary} />
-                )}
+                {isSelected && <Icon name="check" size={18} color={colors.primary} />}
               </TouchableOpacity>
             );
           })}
@@ -264,7 +273,8 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 16,
-    gap: 16,
+    gap: 14,
+    paddingBottom: 32,
   },
   formCard: {
     marginBottom: 0,
@@ -273,7 +283,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
     fontSize: 15,
     color: colors.ink,
-    marginBottom: 2,
+    marginBottom: 4,
   },
   cardSub: {
     fontFamily: fonts.regular,
@@ -282,7 +292,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   boardList: {
-    paddingBottom: 10,
+    paddingBottom: 12,
   },
   boardOptionRow: {
     flexDirection: 'row',
@@ -299,7 +309,7 @@ const styles = StyleSheet.create({
   },
   boardOptionText: {
     fontFamily: fonts.medium,
-    fontSize: 14,
+    fontSize: 13,
     color: colors.ink,
     flex: 1,
     marginRight: 8,

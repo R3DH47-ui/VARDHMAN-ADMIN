@@ -7,11 +7,6 @@
     "icon": "./assets/icon.png",
     "scheme": "vardhman-admin",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
-    "splash": {
-      "backgroundColor": "#FAF8F5",
-      "resizeMode": "contain"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.vardhman.admin",
@@ -38,7 +33,15 @@
           "photosPermission": "Vardhman Admin needs access to your photos to upload product and school catalog images."
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FAF8F5",
+          "resizeMode": "contain"
+        }
+      ],
+      "expo-status-bar"
     ]
   }
 }
