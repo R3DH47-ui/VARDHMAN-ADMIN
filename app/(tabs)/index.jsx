@@ -9,7 +9,8 @@ import {
   Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { colors, fonts, radii } from '@/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors, fonts, radii, getTabBarBottomClearance } from '@/theme';
 import { TabHeaderCard } from '@/components/layout';
 import { BottomSheet, FormField, Button, Icon } from '@/components/ui';
 import {
@@ -25,6 +26,8 @@ import { formatINR } from '@/utils/format';
 
 export default function DashboardScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const bottomClearance = getTabBarBottomClearance(insets.bottom);
   const [refreshing, setRefreshing] = useState(false);
 
   const [restockTarget, setRestockTarget] = useState(null);
@@ -97,7 +100,7 @@ export default function DashboardScreen() {
       <TabHeaderCard />
       <ScrollView
         style={styles.container}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomClearance }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl

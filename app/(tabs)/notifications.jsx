@@ -8,7 +8,8 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { colors, fonts } from '@/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors, fonts, getTabBarBottomClearance } from '@/theme';
 import { TabHeaderCard } from '@/components/layout';
 import { Chip, EmptyState } from '@/components/ui';
 import { NotificationItem } from '@/components/notifications/NotificationItem';
@@ -23,6 +24,8 @@ const FILTERS = [
 
 export function NotificationsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const bottomClearance = getTabBarBottomClearance(insets.bottom);
   const notifications = useAppStore((s) => s.notifications);
   const markAsRead = useAppStore((s) => s.markNotificationAsRead);
   const markAllAsRead = useAppStore((s) => s.markAllNotificationsAsRead);
@@ -134,7 +137,7 @@ export function NotificationsScreen() {
 
       <ScrollView
         style={styles.content}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomClearance }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl

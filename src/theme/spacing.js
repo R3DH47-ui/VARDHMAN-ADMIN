@@ -19,11 +19,20 @@ export const radii = {
 export const layout = {
   headerHeight: 64,
   tabBarHeight: 64,
-  floatingTabBarHeight: 52,
+  floatingTabBarHeight: 56,
   floatingTabBarBottom: 12,
+  floatingTabBarGap: 16,
   contentBottomClearance: 88,
   stickyBarHeight: 72,
   buttonHeight: 48,
   minTouchTarget: 44,
   pageGutter: 16,
 };
+
+export function getTabBarBottomClearance(bottomInset = 0) {
+  const tabBottom = Math.max(bottomInset, layout.floatingTabBarBottom);
+  return Math.max(
+    layout.contentBottomClearance,
+    layout.floatingTabBarHeight + tabBottom + layout.floatingTabBarGap
+  );
+}

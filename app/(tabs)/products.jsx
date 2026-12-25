@@ -9,7 +9,8 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { colors, fonts, radii } from '@/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors, fonts, radii, getTabBarBottomClearance } from '@/theme';
 import { TabHeaderCard } from '@/components/layout';
 import {
   SearchBar,
@@ -32,6 +33,8 @@ const SORT_OPTIONS = [
 export function ProductListScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
+  const insets = useSafeAreaInsets();
+  const fabBottom = getTabBarBottomClearance(insets.bottom);
 
   const products = useAppStore((s) => s.products);
   const schools = useAppStore((s) => s.schools);
@@ -275,11 +278,11 @@ export function ProductListScreen() {
             }}
           />
         }
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingBottom: fabBottom + 64 }]}
       />
 
       <TouchableOpacity
-        style={styles.fab}
+        style={[styles.fab, { bottom: fabBottom }]}
         onPress={() => router.push('/products/new')}
         activeOpacity={0.85}
       >

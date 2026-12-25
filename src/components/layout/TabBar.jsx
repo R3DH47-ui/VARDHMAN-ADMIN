@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, usePathname } from 'expo-router';
-import { colors, fonts, radii } from '@/theme';
+import { colors, fonts, radii, layout } from '@/theme';
 import { Icon } from '@/components/ui';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -175,7 +175,7 @@ export function TabBar({ state, navigation }) {
   }, []);
 
   const routes = state?.routes || TABS.map((t) => ({ name: t.name, key: t.name }));
-  const bottomMargin = Math.max(insets.bottom, 12);
+  const bottomMargin = Math.max(insets.bottom, layout.floatingTabBarBottom);
   const maxPillWidth = Math.min(windowWidth - 32, 420);
 
   return (
